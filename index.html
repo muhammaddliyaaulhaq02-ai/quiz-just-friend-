@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Just Friend Quiz</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root {
+    --primary: #9333ea;
+    --secondary: #dc2626;
+    --dark: #1f2937;
+  }
+
+  body {
+    background: linear-gradient(135deg, #7f1d1d 0%, #581c87 45%, #1f2937 100%);
+    background-attachment: fixed;
+    min-height: 100dvh;
+    color: white;
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    margin: 0;
+  }
+  
+  /* --- BACKGROUND ANIMASI (ORBS) --- */
+  .bg-orbs { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .orb { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.4; animation: floatOrb 15s infinite alternate ease-in-out; }
+  .orb-1 { width: 300px; height: 300px; background: #ef4444; top: -50px; left: -50px; }
+  .orb-2 { width: 400px; height: 400px; background: #a855f7; bottom: -100px; right: -100px; animation-delay: -5s; }
+  .orb-3 { width: 200px; height: 200px; background: #6b7280; top: 40%; left: 40%; animation-delay: -10s; }
+  @keyframes floatOrb { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(50px, 50px) scale(1.2); } }
+
+  /* --- EFEK KACA --- */
+  .glass {
+    background: rgba(30,20,50,0.55);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.15);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+    pointer-events: auto;
+  }
+  .glass button, .glass input, .glass select, .glass label, .glass a, .glass [onclick], .glass [onchange] { pointer-events: auto !important; position: relative; z-index: 1; }
+
+  /* --- TRANSISI LAYAR & POSISI TENGAH --- */
+  .screen { display: none; opacity: 0; width: 100%; transition: opacity 0.6s ease, transform 0.6s ease; }
+  .screen.active { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100dvh; padding: 1.5rem; opacity: 1; animation: fadeInSlide 0.8s forwards; }
+  @keyframes fadeInSlide { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  .screen.zoom-out { opacity: 0; transform: scale(1.1); transition: all 0.6s ease-in-out; }
+
+  #screen-quiz.active, #screen-student-room.active, #screen-admin-dashboard.active { justify-content: flex-start; padding-top: 2rem; padding-bottom: 2rem; }
+
+  /* --- ANIMASI WELCOME --- */
+  #screen-welcome { position: relative; height: 100dvh; overflow: hidden; }
+  .flash-overlay { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 50; }
+  .flash-overlay.strike { animation: flashAnim 1s ease-out forwards; }
+  @keyframes flashAnim { 0%, 100% { opacity: 0; } 10%, 25% { opacity: 0.8; } 15% { opacity: 0; } }
+
+  #lightning-bolt { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.5); width: 150px; height: 150px; opacity: 0; z-index: 10; pointer-events: none; }
+  #lightning-bolt.strike { animation: boltAnim 1s ease-out forwards; }
+  @keyframes boltAnim { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+
+  #title-container { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transition: all 1.5s cubic-bezier(0.4, 0, 0.2, 1); z-index: 20; width: max-content; text-align: center; opacity: 0; }
+  #title-container.show { opacity: 1; }
+  #title-container.move-top-left { top: 20px; left: 20px; transform: translate(0, 0) scale(0.5); transform-origin: top left; }
+
+  .split-title { position: relative; font-size: 3rem; font-weight: 800; color: transparent; text-align: center; letter-spacing: 2px; }
+  @media (min-width: 768px) { .split-title { font-size: 5rem; } }
+  .split-title::before, .split-title::after { content: attr(data-text); position: absolute; left: 0; width: 100%; background: linear-gradient(to right, #f87171, #c084fc, #9ca3af); -webkit-background-clip: text; -webkit-text-fill-color: transparent; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); text-shadow: 0 0 20px rgba(168,85,247,0.6); }
+  .split-title::before { top: 0; clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%); }
+  .split-title::after { bottom: 0; clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%); }
+  .split-title.split::before { transform: translateY(-15px) rotate(-2deg); filter: drop-shadow(0 10px 10px rgba(0,0,0,0.8)); }
+  .split-title.split::after { transform: translateY(15px) rotate(2deg); filter: drop-shadow(0 -10px 10px rgba(0,0,0,0.8)); }
+
+  .crack-line { position: absolute; top: 50%; left: 0; width: 100%; height: 3px; background: #fff; box-shadow: 0 0 10px #fff, 0 0 20px #a855f7, 0 0 40px #a855f7; opacity: 0; transform: scaleX(0); transition: all 0.3s ease; z-index: 10; pointer-events: none; }
+  .crack-line.show { opacity: 1; transform: scaleX(1); }
+
+  #welcome-center-content { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0 1rem; text-align: center; z-index: 10; pointer-events: none; }
+  #btn-start { opacity: 0; filter: blur(10px); transform: translateY(20px); transition: opacity 1.2s ease, filter 1.2s ease, transform 1.2s ease; pointer-events: none; }
+  #btn-start.show { opacity: 1; filter: blur(0); transform: translateY(0); pointer-events: auto; animation: pulseGlow 2s infinite; }
+  @keyframes pulseGlow { 0% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.7); } 70% { box-shadow: 0 0 0 20px rgba(168, 85, 247, 0); } 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); } }
+
+  /* --- STYLE DASAR & TOMBOL --- */
+  input, select, textarea { background: rgba(20,10,40,0.7) !important; border: 1px solid rgba(168,85,247,0.4) !important; border-radius: 8px; padding: 10px 14px; color: white !important; width: 100%; outline: none; font-size: 14px; transition: border-color 0.3s, box-shadow 0.3s; }
+  input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.4); }
+  input:focus, select:focus, textarea:focus { border-color: #a855f7 !important; box-shadow: 0 0 0 3px rgba(168,85,247,0.3); }
+  select option { background: #1f2937; }
+  button { cursor: pointer; pointer-events: auto; font-family: inherit; }
+  .btn { padding: 10px 20px; border-radius: 8px; font-weight: 600; transition: all .2s; border: none; cursor: pointer; }
+  .btn-primary { background: linear-gradient(135deg, #dc2626, #9333ea); color: white; box-shadow: 0 4px 15px rgba(147,51,234,0.4); }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(147,51,234,0.6); }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-danger { background: #dc2626; color: white; }
+  .btn-danger:hover { background: #b91c1c; transform: translateY(-1px); }
+  .btn-ghost { background: rgba(255,255,255,0.1); color: white; }
+  .btn-ghost:hover { background: rgba(255,255,255,0.2); }
+  .btn-sm { padding: 6px 12px; font-size: 13px; }
+  
+  .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; min-width: 300px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; }
+  th { background: rgba(0,0,0,0.3); font-weight: 600; color: #d8b4fe; }
+
+  /* --- ANIMASI KUIS --- */
+  .option-btn { transition: all 0.2s ease; position: relative; overflow: hidden; }
+  .option-btn:hover { transform: translateX(5px); background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.4); }
+  .option-btn:active { transform: scale(0.98); }
+  .option-btn.correct { background: #16a34a !important; border-color: #4ade80 !important; box-shadow: 0 0 15px rgba(74, 222, 128, 0.4); transform: scale(1.02); }
+  .option-btn.wrong { background: #dc2626 !important; border-color: #f87171 !important; box-shadow: 0 0 15px rgba(248, 113, 113, 0.4); animation: shake 0.4s ease-in-out; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+  /* --- AVATAR SELECTOR --- */
+  .avatar-btn { font-size: 24px; padding: 10px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 2px solid transparent; transition: all 0.2s; cursor: pointer; }
+  .avatar-btn:hover { background: rgba(255,255,255,0.2); transform: scale(1.1); }
+  .avatar-btn.selected { background: rgba(168,85,247,0.4); border-color: #a855f7; transform: scale(1.1); }
+
+  /* --- TIMER --- */
+  #timer-box { font-variant-numeric: tabular-nums; transition: color 0.3s; }
+  .timer-danger { color: #ef4444 !important; animation: pulseRed 0.5s infinite alternate; }
+  @keyframes pulseRed { from { transform: scale(1); } to { transform: scale(1.1); } }
+
+  /* Confetti Canvas */
+  #confetti-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; }
+</style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<div class="w-full relative z-10">
+
+  <!-- SCREEN 1: WELCOME -->
+  <div id="screen-welcome" class="screen active">
+    <div id="flash" class="flash-overlay"></div>
+    <svg id="lightning-bolt" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5">
+      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="url(#bolt-grad)" filter="drop-shadow(0 0 15px #a855f7)"/>
+      <defs><linearGradient id="bolt-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fff" /><stop offset="100%" stop-color="#a855f7" /></linearGradient></defs>
+    </svg>
+
+    <div id="title-container">
+      <h1 id="main-title" class="split-title" data-text="Just Friend Quiz">Just Friend Quiz</h1>
+      <div id="crack" class="crack-line"></div>
+    </div>
+
+    <div id="welcome-center-content">
+      <p id="welcome-subtext" class="text-gray-300 mb-8 opacity-0 transition-opacity duration-1000 absolute -top-24 w-full">
+        Selamat Datang di Website Just Friend Quiz<br>
+        <span class="text-sm text-gray-400">Platform kuis interaktif untuk teman-teman.</span>
+      </p>
+      <button type="button" id="btn-start" class="btn btn-primary text-xl px-12 py-4 rounded-full" onclick="startTransition()">MULAI</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: PILIH PERAN -->
+  <div id="screen-role-selection" class="screen">
+    <div class="glass rounded-3xl p-8 md:p-16 text-center w-full max-w-2xl mx-auto">
+      <h2 class="text-3xl font-bold mb-8 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-red-400">Pilih Peran Kamu</h2>
+      <div class="flex flex-col gap-4">
+        <button type="button" class="btn btn-primary text-lg py-4" onclick="playClick(); goTo('join')">🚀 Masuk Room (Siswa)</button>
+        <button type="button" class="btn btn-ghost text-lg py-4" onclick="playClick(); goTo('admin-login')">🔐 Login Admin (Guru)</button>
+        <button type="button" class="btn btn-ghost text-sm py-2 mt-4" onclick="playClick(); location.reload()">⬅ Kembali</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: ADMIN LOGIN -->
+  <div id="screen-admin-login" class="screen">
+    <div class="glass rounded-3xl p-8 md:p-12 w-full max-w-md mx-auto">
+      <h2 class="text-3xl font-bold mb-6 text-center">Admin Login</h2>
+      <div class="space-y-4">
+        <input id="admin-pass" type="password" placeholder="Masukkan password admin" />
+        <button type="button" class="btn btn-primary w-full" onclick="playClick(); adminLogin()">Login</button>
+        <button type="button" class="btn btn-ghost w-full" onclick="playClick(); goTo('role-selection')">Kembali</button>
+      </div>
+      <p class="text-xs text-gray-400 mt-4 text-center">Password default: <b>admin123</b></p>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: ADMIN DASHBOARD -->
+  <div id="screen-admin-dashboard" class="screen">
+    <div class="w-full max-w-6xl mx-auto">
+      <div class="flex justify-between items-center mb-6 flex-wrap gap-3">
+        <h2 class="text-2xl md:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-red-400">Admin Dashboard</h2>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="playClick(); goTo('welcome')">Logout</button>
+      </div>
+      <div class="glass rounded-2xl p-6 mb-6">
+        <h3 class="text-xl font-bold mb-4">Buat Room Baru</h3>
+        <div class="grid md:grid-cols-3 gap-3">
+          <input id="new-room-name" placeholder="Nama room (contoh: Ujian Akhir)" />
+          <input id="new-room-pass" placeholder="Password room" />
+          <button type="button" class="btn btn-primary" onclick="playClick(); createRoom()">+ Buat Room</button>
+        </div>
+      </div>
+      <div id="rooms-list" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 5: JOIN ROOM -->
+  <div id="screen-join" class="screen">
+    <div class="glass rounded-3xl p-8 md:p-12 w-full max-w-md mx-auto">
+      <h2 class="text-3xl font-bold mb-6 text-center">Join Room</h2>
+      <div class="space-y-4">
+        <input id="join-code" placeholder="Kode Room (contoh: ABC123)" />
+        <input id="join-pass" type="password" placeholder="Password Room" />
+        <input id="join-name" placeholder="Nama kamu" />
+        <input id="join-class" placeholder="Kelas kamu (contoh: XI IPA 1)" />
+        
+        <!-- Avatar Selector -->
+        <div class="text-center">
+          <p class="text-sm text-gray-300 mb-2">Pilih Avatar Kamu:</p>
+          <div class="flex justify-center gap-2 flex-wrap" id="avatar-list"></div>
+        </div>
+
+        <button type="button" class="btn btn-primary w-full mt-4" onclick="playClick(); joinRoom()">Join Sekarang</button>
+        <button type="button" class="btn btn-ghost w-full" onclick="playClick(); goTo('role-selection')">Kembali</button>
+      </div>
+      <div id="join-error" class="text-red-400 text-sm mt-3 text-center font-semibold"></div>
+    </div>
+  </div>
+    <!-- SCREEN 6: TAMPILAN ROOM SISWA + LEADERBOARD -->
+  <div id="screen-student-room" class="screen">
+    <div class="w-full max-w-6xl mx-auto grid md:grid-cols-3 gap-6">
+      
+      <!-- Kiri: Info & Mapel -->
+      <div class="md:col-span-2">
+        <div class="glass rounded-3xl p-6 md:p-8 mb-6">
+          <div class="flex justify-between items-center flex-wrap gap-4">
+            <div>
+              <h2 id="student-room-title" class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-300 to-red-300">Nama Room</h2>
+              <p id="student-info" class="text-sm text-gray-300 mt-1">Nama: ... | Kelas: ...</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="playClick(); location.reload()">Keluar</button>
+          </div>
+        </div>
+        <div class="mb-4">
+          <h3 class="text-xl font-bold mb-3 text-white">Pilih Mata Pelajaran</h3>
+          <div id="student-subjects-list" class="grid sm:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+
+      <!-- Kanan: Leaderboard -->
+      <div class="md:col-span-1">
+        <div class="glass rounded-3xl p-6 sticky top-4">
+          <h3 class="text-xl font-bold mb-4 text-yellow-400 flex items-center gap-2">🏆 Papan Peringkat</h3>
+          <div id="leaderboard-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SCREEN 7: QUIZ -->
+  <div id="screen-quiz" class="screen">
+    <div class="glass rounded-3xl p-6 md:p-8 w-full max-w-3xl mx-auto relative">
+      
+      <!-- Timer & Header -->
+      <div class="flex justify-between items-center mb-6 border-b border-white/10 pb-4">
+        <div>
+          <h2 id="quiz-title" class="text-xl md:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-300 to-red-300"></h2>
+          <p id="quiz-info" class="text-gray-400 text-sm"></p>
+        </div>
+        <div class="text-center">
+          <div id="timer-box" class="text-3xl font-black text-green-400">30</div>
+          <div class="text-xs text-gray-400">Detik</div>
+        </div>
+        <div class="text-right">
+          <div class="text-2xl font-bold text-white" id="quiz-progress">0/0</div>
+          <div class="text-xs text-gray-400">Soal</div>
+        </div>
+      </div>
+      
+      <div class="mb-6">
+        <h3 id="question-text" class="text-lg md:text-xl font-semibold mb-6 leading-relaxed text-white"></h3>
+        <div id="options-container" class="space-y-3"></div>
+      </div>
+      
+      <div class="flex justify-between items-center mt-8 pt-4 border-t border-white/10">
+        <button type="button" class="btn btn-ghost" onclick="playClick(); exitQuiz()">Keluar</button>
+        <button type="button" id="btn-next" class="btn btn-primary hidden" onclick="playClick(); nextQuestion()">Selanjutnya ➡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 8: RESULT & REVIEW -->
+  <div id="screen-result" class="screen">
+    <div class="glass rounded-3xl p-8 md:p-12 w-full max-w-2xl mx-auto text-center relative overflow-hidden">
+      <h2 class="text-3xl font-bold mb-4 text-white">Hasil Kuis</h2>
+      <div class="text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-blue-500 mb-4" id="result-score">0</div>
+      <p class="text-gray-400 mb-6" id="result-detail"></p>
+      
+      <!-- Tombol Aksi -->
+      <div class="flex flex-col sm:flex-row justify-center gap-3 mb-8">
+        <button type="button" class="btn btn-primary" onclick="playClick(); backToStudentRoom()">Kembali ke Room</button>
+        <button type="button" class="btn btn-ghost border border-white/20" onclick="playClick(); toggleReview()">📝 Lihat Pembahasan</button>
+      </div>
+
+      <!-- Review Jawaban (Tersembunyi awalnya) -->
+      <div id="review-container" class="hidden text-left max-h-[60vh] overflow-y-auto pr-2 space-y-4 border-t border-white/10 pt-4">
+        <!-- Diisi oleh JS -->
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============ SAFE LIBRARY SETUP ============ */
+try {
+  if (typeof pdfjsLib !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+} catch (e) { console.warn('[JFQ] Setup PDF.js gagal:', e); }
+
+/* ============ SOUND EFFECTS (WEB AUDIO API) ============ */
+var audioCtx = null;
+function initAudio() {
+  if (!audioCtx) { var AudioContext = window.AudioContext || window.webkitAudioContext; audioCtx = new AudioContext(); }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+document.body.addEventListener('pointerdown', initAudio, { once: true });
+
+function playThunder() {
+  if (!audioCtx) return;
+  var bufferSize = audioCtx.sampleRate * 1.5; var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate); var data = buffer.getChannelData(0);
+  for (var i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+  var noise = audioCtx.createBufferSource(); noise.buffer = buffer;
+  var filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.setValueAtTime(400, audioCtx.currentTime); filter.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 1.5);
+  var gain = audioCtx.createGain(); gain.gain.setValueAtTime(0.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.5);
+  noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination); noise.start();
+}
+function playSwoosh() {
+  if (!audioCtx) return;
+  var osc = audioCtx.createOscillator(); var gain = audioCtx.createGain();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(800, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+  gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+  osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+}
+function playClick() {
+  if (!audioCtx) return;
+  var osc = audioCtx.createOscillator(); var gain = audioCtx.createGain();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(600, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.1);
+  gain.gain.setValueAtTime(0.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+  osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+}
+function playCorrect() {
+  if (!audioCtx) return; var t = audioCtx.currentTime;
+  [400, 600, 800].forEach(function(freq, i) {
+    var osc = audioCtx.createOscillator(); var gain = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, t + i*0.1); gain.gain.linearRampToValueAtTime(0.3, t + i*0.1 + 0.05); gain.gain.exponentialRampToValueAtTime(0.01, t + i*0.1 + 0.3);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(t + i*0.1); osc.stop(t + i*0.1 + 0.3);
+  });
+}
+  function playWrong() {
+  if (!audioCtx) return;
+  var osc = audioCtx.createOscillator(); var gain = audioCtx.createGain();
+  osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, audioCtx.currentTime); osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.4);
+  gain.gain.setValueAtTime(0.4, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+  osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+}
+function playVictory() {
+  if (!audioCtx) return; var t = audioCtx.currentTime;
+  [523.25, 659.25, 783.99, 1046.50].forEach(function(freq, i) {
+    var osc = audioCtx.createOscillator(); var gain = audioCtx.createGain();
+    osc.type = 'triangle'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, t + i*0.15); gain.gain.linearRampToValueAtTime(0.3, t + i*0.15 + 0.05); gain.gain.exponentialRampToValueAtTime(0.01, t + i*0.15 + 0.5);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(t + i*0.15); osc.stop(t + i*0.15 + 0.5);
+  });
+}
+
+/* ============ CONFETTI LOGIC ============ */
+var confettiCanvas = document.getElementById('confetti-canvas');
+var ctxConfetti = confettiCanvas.getContext('2d');
+var particles = [];
+var confettiInterval = null;
+
+function resizeConfetti() {
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeConfetti);
+resizeConfetti();
+
+function startConfetti() {
+  particles = [];
+  for (var i = 0; i < 150; i++) {
+    particles.push({
+      x: Math.random() * confettiCanvas.width,
+      y: Math.random() * confettiCanvas.height - confettiCanvas.height,
+      w: Math.random() * 10 + 5,
+      h: Math.random() * 10 + 5,
+      c: ['#ef4444', '#a855f7', '#3b82f6', '#10b981', '#f59e0b'][Math.floor(Math.random() * 5)],
+      vx: Math.random() * 4 - 2,
+      vy: Math.random() * 5 + 2,
+      angle: Math.random() * Math.PI * 2,
+      va: Math.random() * 0.2 - 0.1
+    });
+  }
+  if (confettiInterval) clearInterval(confettiInterval);
+  confettiInterval = setInterval(updateConfetti, 16);
+  setTimeout(stopConfetti, 6000);
+}
+
+function updateConfetti() {
+  ctxConfetti.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  for (var i = 0; i < particles.length; i++) {
+    var p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.angle += p.va;
+    p.vy += 0.1;
+    if (p.y > confettiCanvas.height) { p.y = -20; p.x = Math.random() * confettiCanvas.width; }
+    ctxConfetti.save(); ctxConfetti.translate(p.x, p.y); ctxConfetti.rotate(p.angle);
+    ctxConfetti.fillStyle = p.c; ctxConfetti.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+    ctxConfetti.restore();
+  }
+}
+function stopConfetti() { clearInterval(confettiInterval); ctxConfetti.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height); }
+
+/* ============ STATE & HELPERS ============ */
+var DB_KEY = 'jfq_db_v1';
+var currentMember = null;
+var currentRoomRef = null;
+var currentQuizSubject = null;
+var currentQuizQuestions = [];
+var currentQuestionIndex = 0;
+var currentQuizScore = 0;
+var currentStudentAnswers = [];
+var timerInterval = null;
+var timeLeft = 30;
+
+var availableAvatars = ['🦊', '🐼', '🚀', '🦁', '🐯', '🐨', '🐸', '🐙'];
+var selectedAvatar = '🦊';
+
+function shuffleArray(array) {
+  for (var i = array.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var temp = array[i]; array[i] = array[j]; array[j] = temp;
+  }
+}
+
+function loadDB() {
+  try {
+    var raw = localStorage.getItem(DB_KEY);
+    if (raw) {
+      var db = JSON.parse(raw);
+      if (!db.rooms) db.rooms = [];
+      if (!db.adminPassword) db.adminPassword = 'admin123';
+      return db;
+    }
+  } catch (e) { console.warn(e); }
+  var initial = { adminPassword: 'admin123', rooms: [] };
+  localStorage.setItem(DB_KEY, JSON.stringify(initial));
+  return initial;
+}
+
+function saveDB(db) {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { alert('Gagal simpan: ' + e.message); }
+}
+
+function genId() { return 'r' + Date.now().toString(36) + Math.random().toString(36).substr(2, 6); }
+function genCode() {
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; var s = '';
+  for (var i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+/* ============ NAVIGATION ============ */
+function goTo(screen) {
+  var screens = document.querySelectorAll('.screen');
+  for (var i = 0; i < screens.length; i++) {
+    screens[i].classList.remove('active'); screens[i].classList.remove('zoom-out');
+  }
+  var el = document.getElementById('screen-' + screen);
+  if (el) el.classList.add('active');
+  if (screen === 'admin-dashboard') renderRooms();
+  window.scrollTo(0, 0);
+}
+
+function startTransition() {
+  playClick();
+  document.getElementById('screen-welcome').classList.add('zoom-out'); 
+  setTimeout(function() { goTo('role-selection'); }, 600); 
+}
+
+function exitQuiz() {
+  if (confirm('Keluar tanpa menyelesaikan kuis? Jawabanmu akan hangus.')) {
+    clearInterval(timerInterval);
+    backToStudentRoom();
+  }
+}
+
+/* ============ ADMIN ============ */
+function adminLogin() {
+  var pass = document.getElementById('admin-pass').value;
+  var db = loadDB();
+  if (pass === db.adminPassword) { document.getElementById('admin-pass').value = ''; goTo('admin-dashboard'); } 
+  else { alert('Password salah!'); }
+}
+
+function createRoom() {
+  var name = document.getElementById('new-room-name').value.trim();
+  var pass = document.getElementById('new-room-pass').value.trim();
+  if (!name || !pass) { alert('Isi nama dan password room!'); return; }
+  
+  var db = loadDB();
+  db.rooms.push({ id: genId(), code: genCode(), password: pass, name: name, questions: [], members: [], createdAt: Date.now() });
+  saveDB(db);
+  document.getElementById('new-room-name').value = ''; document.getElementById('new-room-pass').value = '';
+  renderRooms();
+}
+
+function deleteRoom(id) {
+  if (!confirm('Hapus room ini?')) return;
+  var db = loadDB(); db.rooms = db.rooms.filter(function(r) { return r.id !== id; }); saveDB(db); renderRooms();
+}
+
+function getJoinUrl(code) { return window.location.href.split('#')[0] + '#join=' + code; }
+function copyJoinLink(code) {
+  var url = getJoinUrl(code);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function() { alert('Link disalin:\n' + url); });
+  } else { prompt('Copy link ini:', url); }
+}
+function shareWhatsApp(code) {
+  var url = getJoinUrl(code); var text = "Ayo ikuti kuis di room *" + code + "*!\n\nKlik link ini:\n" + url;
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+}
+function toggleRoomDetail(id) {
+  var el = document.getElementById('detail-' + id); if (el) el.classList.toggle('hidden');
+}
+
+function renderRooms() {
+  var db = loadDB(); var container = document.getElementById('rooms-list');
+  if (!container) return;
+  if (db.rooms.length === 0) { container.innerHTML = '<div class="glass rounded-2xl p-8 text-center text-gray-400">Belum ada room. Buat room baru di atas.</div>'; return; }
+  container.innerHTML = db.rooms.map(roomCardHTML).join('');
+}
+
+function roomCardHTML(r) {
+  var membersHTML = '';
+  if (r.members.length === 0) { membersHTML = '<tr><td colspan="5" class="text-center text-gray-400 py-3">Belum ada anggota.</td></tr>'; } 
+  else {
+    membersHTML = r.members.map(function(m) {
+      var scoresText = '';
+      if (m.scores && Object.keys(m.scores).length > 0) {
+        scoresText = Object.keys(m.scores).map(function(sub) {
+          return '<span class="inline-block bg-purple-900/50 text-purple-200 px-2 py-1 rounded text-xs mr-1 mb-1 border border-purple-500/30">' + esc(sub) + ': <b class="text-green-400">' + m.scores[sub] + '</b></span>';
+        }).join('');
+      } else { scoresText = '<span class="text-gray-500 text-xs italic">Belum ada nilai</span>'; }
+      
+      return '<tr>' +
+        '<td class="text-xl">' + (m.avatar || '👤') + '</td>' +
+        '<td class="font-semibold align-top pt-3">' + esc(m.name) + '</td>' +
+        '<td class="text-gray-300 align-top pt-3">' + esc(m.class) + '</td>' +
+        '<td class="align-top pt-2">' + scoresText + '</td>' +
+        '<td class="text-right align-top pt-3"><button type="button" class="btn btn-danger btn-sm" onclick="kickMember(\'' + r.id + '\',\'' + m.id + '\')">Kick</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+  var questionsHTML = r.questions.length === 0 ? '<p class="text-gray-400 text-sm">Belum ada soal.</p>' :
+    r.questions.map(function(q, i) {
+      return '<div class="bg-black/30 rounded p-3 mb-2"><div class="flex justify-between items-start gap-3">' +
+        '<div class="flex-1 min-w-0"><div class="text-xs text-purple-400 mb-1">' + esc(q.subject) + '</div>' +
+        '<div class="font-semibold mb-2 text-sm">' + (i + 1) + '. ' + esc(q.text) + '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-1 text-xs">' +
+        q.options.map(function(o, j) {
+          var isCorrect = (j === q.correct) ? 'text-green-400 font-semibold' : 'text-gray-300';
+          return '<div class="' + isCorrect + '">' + String.fromCharCode(65 + j) + '. ' + esc(o) + '</div>';
+        }).join('') + '</div></div>' +
+        '<button type="button" class="btn btn-danger btn-sm shrink-0" onclick="deleteQuestion(\'' + r.id + '\',\'' + q.id + '\')">Hapus</button>' +
+        '</div></div>';
+    }).join('');
+
+  var uniqueSubjects = [];
+  r.questions.forEach(function(q) { var subj = q.subject || 'Umum'; if (uniqueSubjects.indexOf(subj) === -1) uniqueSubjects.push(subj); });
+  var subjectsBadge = uniqueSubjects.length === 0 ? '<span class="text-gray-400 text-xs italic">Belum ada pelajaran</span>' :
+    uniqueSubjects.map(function(s) { return '<span class="inline-block bg-purple-900/60 text-purple-200 px-2 py-1 rounded text-xs border border-purple-500/30 mr-1 mb-1">' + esc(s) + '</span>'; }).join('');
+
+  return '<div class="glass rounded-2xl p-6">' +
+    '<div class="flex justify-between items-start mb-3 flex-wrap gap-3">' +
+    '<div><h3 class="text-xl font-bold">' + esc(r.name) + '</h3>' +
+    '<p class="text-sm text-gray-400 mt-1">Kode: <span class="text-purple-300 font-mono font-bold text-base">' + r.code + '</span>' +
+    ' | Password: <span class="text-purple-300 font-mono">' + esc(r.password) + '</span>' +
+    ' | ' + r.questions.length + ' soal | ' + r.members.length + ' anggota</p>' +
+    '<div class="mt-2 text-sm text-gray-300">Mata Pelajaran: ' + subjectsBadge + '</div></div>' +
+    '<div class="flex gap-2">' +
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="playClick(); toggleRoomDetail(\'' + r.id + '\')">Kelola</button>' +
+    '<button type="button" class="btn btn-danger btn-sm" onclick="playClick(); deleteRoom(\'' + r.id + '\')">Hapus</button>' +
+    '</div></div>' +
+
+    '<div id="detail-' + r.id + '" class="hidden mt-4 border-t border-white/10 pt-4">' +
+    '<div class="grid md:grid-cols-2 gap-6 mb-6">' +
+      '<div class="bg-black/20 p-4 rounded-xl border border-white/10">' +
+        '<h4 class="font-bold mb-2 text-sm text-purple-300">🔗 Bagikan Link</h4>' +
+        '<button type="button" class="btn btn-primary btn-sm w-full mb-2" onclick="playClick(); copyJoinLink(\'' + r.code + '\')">📋 Copy Link</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm w-full border border-green-500 text-green-400 hover:bg-green-900/30" onclick="playClick(); shareWhatsApp(\'' + r.code + '\')">💬 WhatsApp</button>' +
+      '</div>' +
+      '<div class="bg-black/20 p-4 rounded-xl border border-white/10">' +
+        '<h4 class="font-bold mb-3 text-sm text-purple-300">📄 Tambah Soal</h4>' +
+        '<div class="mb-4 bg-purple-900/40 p-3 rounded-lg border border-purple-500/30">' +
+          '<label class="btn btn-primary w-full text-center block cursor-pointer font-bold py-3">📁 PILIH FILE (PDF/TXT/CSV)' +
+          '<input type="file" class="hidden" accept=".pdf,.txt,.csv" onchange="uploadQuestions(event,\'' + r.id + '\')" /></label>' +
+        '</div>' +
+        '<div class="space-y-2">' +
+        '<input id="add-subj-' + r.id + '" placeholder="Mata pelajaran" />' +
+        '<input id="add-text-' + r.id + '" placeholder="Pertanyaan" />' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          '<input id="add-a-' + r.id + '" placeholder="Pilihan A" /><input id="add-b-' + r.id + '" placeholder="Pilihan B" />' +
+          '<input id="add-c-' + r.id + '" placeholder="Pilihan C" /><input id="add-d-' + r.id + '" placeholder="Pilihan D" />' +
+        '</div>' +
+        '<select id="add-ans-' + r.id + '"><option value="0">Jawaban: A</option><option value="1">Jawaban: B</option><option value="2">Jawaban: C</option><option value="3">Jawaban: D</option></select>' +
+        '<button type="button" class="btn btn-ghost btn-sm w-full border border-white/20 mt-2" onclick="playClick(); addQuestion(\'' + r.id + '\')">+ Tambah Manual</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="mb-6"><h4 class="font-bold mb-2 text-sm text-purple-300">👥 Anggota</h4>' +
+      '<div class="table-responsive bg-black/20 rounded-lg p-1"><table><thead><tr><th>Avatar</th><th>Nama</th><th>Kelas</th><th>Skor</th><th class="text-right">Aksi</th></tr></thead><tbody>' + membersHTML + '</tbody></table></div>' +
+    '</div>' +
+    '<div class="mt-5"><h4 class="font-bold mb-2 text-sm text-purple-300">📝 Daftar Soal (' + r.questions.length + ')</h4>' +
+    '<div class="max-h-96 overflow-y-auto pr-1">' + questionsHTML + '</div></div></div></div>';
+}
+
+function reopenDetail(roomId) { setTimeout(function() { var el = document.getElementById('detail-' + roomId); if (el) el.classList.remove('hidden'); }, 50); }
+
+function addQuestion(roomId) {
+  var db = loadDB(); var room = db.rooms.find(function(r) { return r.id === roomId; });
+  if (!room) return;
+  var subj = document.getElementById('add-subj-' + roomId).value.trim();
+  var text = document.getElementById('add-text-' + roomId).value.trim();
+  var a = document.getElementById('add-a-' + roomId).value.trim();
+  var b = document.getElementById('add-b-' + roomId).value.trim();
+  var c = document.getElementById('add-c-' + roomId).value.trim();
+  var d = document.getElementById('add-d-' + roomId).value.trim();
+  var correct = parseInt(document.getElementById('add-ans-' + roomId).value);
+  if (!subj || !text || !a || !b || !c || !d) { alert('Isi semua field!'); return; }
+  room.questions.push({ id: genId(), subject: subj, text: text, options: [a, b, c, d], correct: correct });
+  saveDB(db); renderRooms(); reopenDetail(roomId);
+}
+
+function deleteQuestion(roomId, qid) {
+  if (!confirm('Hapus soal ini?')) return;
+  var db = loadDB(); var room = db.rooms.find(function(r) { return r.id === roomId; });
+  room.questions = room.questions.filter(function(q) { return q.id !== qid; }); saveDB(db); renderRooms(); reopenDetail(roomId);
+}
+
+function kickMember(roomId, memberId) {
+  if (!confirm('Kick anggota ini?')) return;
+  var db = loadDB(); var room = db.rooms.find(function(r) { return r.id === roomId; });
+  room.members = room.members.filter(function(m) { return m.id !== memberId; }); saveDB(db); renderRooms(); reopenDetail(roomId);
+}
+
+/* ============ UPLOAD & PARSER ============ */
+function uploadQuestions(event, roomId) {
+  var file = event.target.files[0]; if (!file) return;
+  var label = event.target.parentElement; var originalText = label.innerHTML;
+  label.innerHTML = '<span class="animate-pulse">⏳ Membaca File...</span>';
+
+  function resetLabel() { label.innerHTML = originalText; event.target.value = ''; }
+
+  function processText(text) {
+    var parsed = parseQuestions(text);
+    if (parsed.length === 0) { alert('❌ GAGAL: Format soal tidak dikenali.'); resetLabel(); return; }
+    var db = loadDB(); var room = db.rooms.find(function(r) { return r.id === roomId; });
+    if (!room) { resetLabel(); return; }
+    parsed.forEach(function(q) { q.id = genId(); room.questions.push(q); });
+    saveDB(db); alert('✅ BERHASIL: ' + parsed.length + ' soal ditambahkan!'); renderRooms(); reopenDetail(roomId); resetLabel();
+  }
+
+  if (file.name.toLowerCase().endsWith('.pdf')) {
+    if (typeof pdfjsLib === 'undefined') { alert('❌ PDF.js gagal dimuat.'); resetLabel(); return; }
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      pdfjsLib.getDocument({ data: e.target.result }).promise.then(function(pdf) {
+        var out = ''; var promises = [];
+        for (var i = 1; i <= pdf.numPages; i++) {
+          promises.push(pdf.getPage(i).then(function(page) {
+            return page.getTextContent().then(function(content) {
+              var lastY = null, line = '';
+              content.items.forEach(function(item) {
+                var y = item.transform[5];
+                if (lastY !== null && Math.abs(y - lastY) > 3) { out += line.trim() + '\n'; line = ''; }
+                line += item.str + ' '; lastY = y;
+              });
+              out += line.trim() + '\n';
+            });
+          }));
+        }
+        Promise.all(promises).then(function() { processText(out); });
+      }).catch(function(err) { alert('❌ Gagal baca PDF: ' + err.message); resetLabel(); });
+    };
+    reader.readAsArrayBuffer(file);
+  } else { file.text().then(processText).catch(function(err) { alert('❌ Gagal baca file.'); resetLabel(); }); }
+}
+
+function parseCSVLine(line) {
+  var res = [], cur = '', q = false;
+  for (var i = 0; i < line.length; i++) {
+    var ch = line[i];
+    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; } 
+    else if (ch === ',' && !q) { res.push(cur); cur = ''; } else cur += ch;
+  }
+  res.push(cur); return res;
+}
+
+function parseQuestions(text) {
+  var questions = []; var cleanText = text.replace(/\r/g, '\n').replace(/\u00A0/g, ' ');
+  var lines = cleanText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  if (lines.length > 0 && /question|soal|pertanyaan/i.test(lines[0]) && lines[0].indexOf(',') > -1) {
+    for (var i = 1; i < lines.length; i++) {
+      var p = parseCSVLine(lines[i]);
+      if (p.length >= 7) {
+        var ans = 'ABCD'.indexOf(p[6].trim().toUpperCase().charAt(0));
+        if (ans >= 0) questions.push({ subject: p[0].trim() || 'Umum', text: p[1].trim(), options: [p[2].trim(), p[3].trim(), p[4].trim(), p[5].trim()], correct: ans });
+      }
+    }
+    if (questions.length > 0) return questions;
+  }
+    for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var subjMatch = line.match(/^(mata\s*)?pelajaran\s*[:\.\-]?\s*(.*)/i);
+    if (subjMatch) { if (subjMatch[2]) currentSubject = subjMatch[2].trim(); continue; }
+    var ansMatch = line.match(/^jawaban\s*[:\.\-]?\s*([a-eA-E])/i);
+    if (ansMatch) { currentCorrect = 'abcde'.indexOf(ansMatch[1].toLowerCase()); continue; }
+    var isNewQ = line.match(/^(\d+)[\.\)\s]\s*(.*)/);
+    if (isNewQ) { saveCurrent(); currentQ = isNewQ[2]; continue; }
+    var optMatch = line.match(/^([a-eA-E])[\.\)\s]\s*(.*)/);
+    if (optMatch) { currentOptions.push(optMatch[2]); continue; }
+    if (currentQ !== null) { if (currentOptions.length === 0) currentQ += ' ' + line; else currentOptions[currentOptions.length - 1] += ' ' + line; }
+  }
+  saveCurrent(); return questions;
+}
+
+/* ============ JOIN & AVATAR ============ */
+function renderAvatars() {
+  var container = document.getElementById('avatar-list');
+  container.innerHTML = availableAvatars.map(function(a) {
+    return '<button type="button" class="avatar-btn ' + (a === selectedAvatar ? 'selected' : '') + '" onclick="selectAvatar(\'' + a + '\')">' + a + '</button>';
+  }).join('');
+}
+function selectAvatar(a) { selectedAvatar = a; playClick(); renderAvatars(); }
+
+function joinRoom() {
+  var code = document.getElementById('join-code').value.trim().toUpperCase();
+  var pass = document.getElementById('join-pass').value.trim();
+  var name = document.getElementById('join-name').value.trim();
+  var cls  = document.getElementById('join-class').value.trim();
+  var errEl = document.getElementById('join-error');
+  errEl.textContent = '';
+
+  if (!code || !pass || !name || !cls) { errEl.textContent = 'Semua field harus diisi!'; return; }
+
+  var db = loadDB(); var room = db.rooms.find(function(r) { return r.code === code; });
+  if (!room) { errEl.textContent = 'Kode room tidak ditemukan!'; return; }
+  if (room.password !== pass) { errEl.textContent = 'Password salah!'; return; }
+  if (room.questions.length === 0) { errEl.textContent = 'Belum ada soal di room ini!'; return; }
+
+  var existing = room.members.find(function(m) { return m.name === name && m.class === cls; });
+  var member = existing;
+  if (!member) {
+    member = { id: genId(), name: name, class: cls, avatar: selectedAvatar, scores: {}, joinedAt: Date.now() };
+    room.members.push(member); saveDB(db);
+  } else {
+    member.avatar = selectedAvatar;
+    saveDB(db);
+  }
+  
+  currentMember = { roomId: room.id, memberId: member.id };
+  showStudentRoom(room);
+}
+
+/* ============ STUDENT ROOM & LEADERBOARD ============ */
+function showStudentRoom(room) {
+  currentRoomRef = room;
+  var member = room.members.find(function(m) { return m.id === currentMember.memberId; });
+  
+  document.getElementById('student-room-title').textContent = room.name;
+  document.getElementById('student-info').textContent = 'Nama: ' + member.avatar + ' ' + member.name + ' | Kelas: ' + member.class;
+  
+  var subjects = {};
+  room.questions.forEach(function(q) { var subj = q.subject || 'Umum'; if (!subjects[subj]) subjects[subj] = 0; subjects[subj]++; });
+
+  var html = ''; var keys = Object.keys(subjects);
+  if (keys.length === 0) { html = '<p class="text-gray-400">Belum ada soal.</p>'; } 
+  else {
+    keys.forEach(function(subj) {
+      var score = member.scores && member.scores[subj] !== undefined ? member.scores[subj] : null;
+      var isDone = score !== null;
+      
+      html += '<div class="glass p-5 rounded-xl border border-white/10 flex flex-col justify-between hover:scale-[1.02] transition-transform">' +
+        '<div class="mb-4"><h4 class="text-lg font-bold text-purple-300">' + esc(subj) + '</h4><p class="text-sm text-gray-400">' + subjects[subj] + ' Soal</p></div>' +
+        '<div>';
+      if (isDone) {
+        html += '<div class="bg-green-900/30 border border-green-500/50 rounded-lg p-3 text-center mb-3 shadow-[0_0_15px_rgba(74,222,128,0.2)]"><span class="text-xs text-gray-300 block mb-1">Nilai Kamu:</span><span class="text-2xl font-bold text-green-400">' + score + '</span></div>' +
+        '<button type="button" class="btn btn-ghost w-full" disabled>Sudah Dikerjakan</button>';
+      } else {
+        html += '<button type="button" class="btn btn-primary w-full" onclick="playClick(); startQuiz(\'' + esc(subj) + '\')">Kerjakan Sekarang</button>';
+      }
+      html += '</div></div>';
+    });
+  }
+  document.getElementById('student-subjects-list').innerHTML = html;
+
+  renderLeaderboard(room);
+  goTo('student-room');
+}
+
+function renderLeaderboard(room) {
+  var rankedMembers = room.members.map(function(m) {
+    var total = 0;
+    if (m.scores) { Object.values(m.scores).forEach(function(s) { total += s; }); }
+    return { name: m.name, avatar: m.avatar || '👤', class: m.class, total: total, count: m.scores ? Object.keys(m.scores).length : 0 };
+  });
+
+  rankedMembers.sort(function(a, b) { return b.total - a.total; });
+
+  var html = '';
+  rankedMembers.forEach(function(m, i) {
+    if (m.count === 0) return;
+    var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+    var bg = i === 0 ? 'bg-yellow-900/40 border-yellow-500/50' : i === 1 ? 'bg-gray-700/40 border-gray-500/50' : i === 2 ? 'bg-orange-900/40 border-orange-500/50' : 'bg-black/20 border-white/10';
+    
+    html += '<div class="flex items-center justify-between p-3 rounded-lg border ' + bg + '">' +
+      '<div class="flex items-center gap-3">' +
+        '<span class="text-lg font-bold w-6 text-center">' + medal + '</span>' +
+        '<span class="text-xl">' + m.avatar + '</span>' +
+        '<div><div class="font-semibold text-sm leading-tight">' + esc(m.name) + '</div><div class="text-xs text-gray-400">' + esc(m.class) + '</div></div>' +
+      '</div>' +
+      '<div class="text-right"><div class="text-lg font-bold text-green-400">' + m.total + '</div><div class="text-[10px] text-gray-400">Total Skor</div></div>' +
+    '</div>';
+  });
+
+  if (!html) html = '<p class="text-gray-400 text-sm text-center">Belum ada yang menyelesaikan kuis.</p>';
+  document.getElementById('leaderboard-list').innerHTML = html;
+}
+
+function backToStudentRoom() {
+  var db = loadDB(); var room = db.rooms.find(function(r) { return r.id === currentMember.roomId; });
+  if (room) showStudentRoom(room);
+}
+
+/* ============ QUIZ INTERAKTIF (ACAK & TIMER) ============ */
+function startQuiz(subject) {
+  currentQuizSubject = subject;
+  var filtered = currentRoomRef.questions.filter(function(q) { return (q.subject || 'Umum') === subject; });
+  
+  var shuffledQuestions = JSON.parse(JSON.stringify(filtered));
+  shuffleArray(shuffledQuestions);
+  
+  shuffledQuestions.forEach(function(q) {
+    var correctText = q.options[q.correct];
+    shuffleArray(q.options);
+    q.correct = q.options.indexOf(correctText);
+  });
+
+  currentQuizQuestions = shuffledQuestions;
+  currentQuestionIndex = 0;
+  currentQuizScore = 0;
+  currentStudentAnswers = [];
+  
+  document.getElementById('quiz-title').textContent = currentRoomRef.name;
+  document.getElementById('quiz-info').textContent = 'Pelajaran: ' + subject;
+  
+  renderQuestion();
+  goTo('quiz');
+}
+
+function renderQuestion() {
+  var q = currentQuizQuestions[currentQuestionIndex];
+  document.getElementById('quiz-progress').textContent = (currentQuestionIndex + 1) + '/' + currentQuizQuestions.length;
+  document.getElementById('question-text').innerHTML = (currentQuestionIndex + 1) + '. ' + esc(q.text);
+  
+  var optsContainer = document.getElementById('options-container');
+  optsContainer.innerHTML = '';
+  q.options.forEach(function(o, j) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'option-btn w-full text-left p-4 rounded-xl border border-white/20 bg-black/30 font-medium text-white text-sm md:text-base';
+    btn.innerHTML = '<span class="font-bold mr-3 text-purple-300">' + String.fromCharCode(65 + j) + '.</span> ' + esc(o);
+    btn.onclick = function() { checkAnswer(j, btn); };
+    optsContainer.appendChild(btn);
+  });
+  
+  document.getElementById('btn-next').classList.add('hidden');
+  startTimer();
+}
+  function startTimer() {
+  clearInterval(timerInterval);
+  timeLeft = 30;
+  var timerEl = document.getElementById('timer-box');
+  timerEl.textContent = timeLeft;
+  timerEl.classList.remove('timer-danger');
+
+  timerInterval = setInterval(function() {
+    timeLeft--;
+    timerEl.textContent = timeLeft;
+    if (timeLeft <= 10) timerEl.classList.add('timer-danger');
+    
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      autoSubmitWrong();
+    }
+  }, 1000);
+}
+
+function checkAnswer(selectedIndex, selectedBtn) {
+  clearInterval(timerInterval);
+  var q = currentQuizQuestions[currentQuestionIndex];
+  var buttons = document.getElementById('options-container').children;
+  
+  for (var i = 0; i < buttons.length; i++) { buttons[i].onclick = null; buttons[i].style.cursor = 'not-allowed'; }
+  
+  buttons[q.correct].classList.add('correct');
+  
+  if (selectedIndex === q.correct) {
+    currentQuizScore++; playCorrect();
+  } else {
+    selectedBtn.classList.add('wrong'); playWrong();
+  }
+  
+  currentStudentAnswers.push({ questionText: q.text, options: q.options, correct: q.correct, userChoice: selectedIndex });
+  showNextButton();
+}
+
+function autoSubmitWrong() {
+  var q = currentQuizQuestions[currentQuestionIndex];
+  var buttons = document.getElementById('options-container').children;
+  for (var i = 0; i < buttons.length; i++) { buttons[i].onclick = null; buttons[i].style.cursor = 'not-allowed'; }
+  
+  buttons[q.correct].classList.add('correct');
+  playWrong();
+  
+  currentStudentAnswers.push({ questionText: q.text, options: q.options, correct: q.correct, userChoice: -1 });
+  showNextButton();
+}
+
+function showNextButton() {
+  var nextBtn = document.getElementById('btn-next');
+  nextBtn.classList.remove('hidden');
+  if (currentQuestionIndex === currentQuizQuestions.length - 1) { nextBtn.innerHTML = 'Lihat Hasil 🎉'; } 
+  else { nextBtn.innerHTML = 'Selanjutnya ➡'; }
+}
+
+function nextQuestion() {
+  currentQuestionIndex++;
+  if (currentQuestionIndex < currentQuizQuestions.length) { renderQuestion(); } 
+  else { finishQuiz(); }
+}
+
+function finishQuiz() {
+  clearInterval(timerInterval);
+  var score = Math.round((currentQuizScore / currentQuizQuestions.length) * 100);
+  var db = loadDB();
+  var dbRoom = db.rooms.find(function(r) { return r.id === currentMember.roomId; });
+  
+  if (dbRoom) {
+    var member = dbRoom.members.find(function(m) { return m.id === currentMember.memberId; });
+    if (member) { 
+      if (!member.scores) member.scores = {};
+      member.scores[currentQuizSubject] = score;
+      saveDB(db); 
+    }
+  }
+
+  document.getElementById('result-score').textContent = score;
+  document.getElementById('result-detail').textContent = currentQuizScore + ' benar dari ' + currentQuizQuestions.length + ' soal (' + currentQuizSubject + ')';
+  
+  document.getElementById('review-container').classList.add('hidden');
+  
+  if (score >= 70) { playVictory(); startConfetti(); }
+  else { playClick(); }
+  
+  goTo('result');
+}
+
+/* ============ REVIEW JAWABAN ============ */
+function toggleReview() {
+  var container = document.getElementById('review-container');
+  if (!container.classList.contains('hidden')) {
+    container.classList.add('hidden');
+    return;
+  }
+  
+  var html = '';
+  currentStudentAnswers.forEach(function(a, i) {
+    var isCorrect = a.userChoice === a.correct;
+    var statusColor = isCorrect ? 'text-green-400' : 'text-red-400';
+    var statusIcon = isCorrect ? '✅' : '❌';
+    
+    html += '<div class="bg-black/30 rounded-lg p-4 border border-white/10">' +
+      '<div class="flex items-start gap-2 mb-2">' +
+        '<span>' + statusIcon + '</span>' +
+        '<div class="font-semibold text-sm ' + statusColor + '">' + (i + 1) + '. ' + esc(a.questionText) + '</div>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-3">';
+      
+    a.options.forEach(function(opt, j) {
+      var optClass = 'bg-black/20 text-gray-400';
+      if (j === a.correct) optClass = 'bg-green-900/50 text-green-300 font-bold border border-green-500/30';
+      else if (j === a.userChoice) optClass = 'bg-red-900/50 text-red-300 border border-red-500/30';
+      
+      html += '<div class="p-2 rounded ' + optClass + '">' +
+        String.fromCharCode(65 + j) + '. ' + esc(opt) +
+        (j === a.correct ? ' (Kunci)' : (j === a.userChoice ? ' (Pilihanmu)' : '')) +
+      '</div>';
+    });
+    
+    html += '</div></div>';
+  });
+  
+  container.innerHTML = html;
+  container.classList.remove('hidden');
+}
+
+/* ============ INIT & ANIMASI WELCOME ============ */
+document.addEventListener('DOMContentLoaded', function() {
+  loadDB();
+  renderAvatars();
+  
+  var hash = window.location.hash;
+  if (hash.indexOf('#join=') === 0) {
+    var code = hash.replace('#join=', '').trim().toUpperCase();
+    if (code) { document.getElementById('join-code').value = code; goTo('join'); return; }
+  }
+
+  var flashOverlay = document.getElementById('flash');
+  var lightningBolt = document.getElementById('lightning-bolt');
+  var titleContainer = document.getElementById('title-container');
+  var mainTitle = document.getElementById('main-title');
+  var crack = document.getElementById('crack');
+  var welcomeSubtext = document.getElementById('welcome-subtext');
+  var btnStart = document.getElementById('btn-start');
+  
+  setTimeout(function() { flashOverlay.classList.add('strike'); lightningBolt.classList.add('strike'); playThunder(); }, 300);
+  setTimeout(function() { titleContainer.classList.add('show'); }, 1000);
+  setTimeout(function() { mainTitle.classList.add('split'); crack.classList.add('show'); playSwoosh(); }, 1800);
+  setTimeout(function() { mainTitle.classList.remove('split'); crack.classList.remove('show'); }, 2800);
+  setTimeout(function() { titleContainer.classList.add('move-top-left'); welcomeSubtext.classList.remove('opacity-0'); welcomeSubtext.classList.add('opacity-100'); }, 3500);
+  setTimeout(function() { btnStart.classList.add('show'); }, 4200);
+});
+</script>
+</body>
+</html>

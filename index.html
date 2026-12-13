@@ -658,30 +658,64 @@ function kickMember(roomId, memberId) {
   room.members = room.members.filter(function(m) { return m.id !== memberId; }); saveDB(db); renderRooms(); reopenDetail(roomId);
 }
 
-/* ============ UPLOAD & PARSER ============ */
+/* ============ UPLOAD & PARSER (VERSI DIPERBARUI) ============ */
 function uploadQuestions(event, roomId) {
-  var file = event.target.files[0]; if (!file) return;
-  var label = event.target.parentElement; var originalText = label.innerHTML;
+  var file = event.target.files[0]; 
+  if (!file) return;
+  
+  var label = event.target.parentElement; 
+  var originalText = label.innerHTML;
   label.innerHTML = '<span class="animate-pulse">⏳ Membaca File...</span>';
 
-  function resetLabel() { label.innerHTML = originalText; event.target.value = ''; }
+  function resetLabel() { 
+    label.innerHTML = originalText; 
+    event.target.value = ''; 
+  }
+
+  // 1. CEK UKURAN FILE (Maksimal 5MB agar tidak nge-hang di HP)
+  if (file.size > 5 * 1024 * 1024) {
+    alert('❌ GAGAL: File terlalu besar (Maksimal 5MB).\nSilakan perkecil PDF-nya atau gunakan file TXT.');
+    resetLabel();
+    return;
+  }
 
   function processText(text) {
     var parsed = parseQuestions(text);
-    if (parsed.length === 0) { alert('❌ GAGAL: Format soal tidak dikenali.'); resetLabel(); return; }
-    var db = loadDB(); var room = db.rooms.find(function(r) { return r.id === roomId; });
+    if (parsed.length === 0) { 
+      alert('❌ GAGAL: Format soal tidak dikenali.\n\nPastikan ada teks "Jawaban: A/B/C/D". Jika PDF hasil scan (foto), sistem tidak bisa membacanya. Gunakan TXT atau ketik manual.'); 
+      resetLabel(); 
+      return; 
+    }
+    var db = loadDB(); 
+    var room = db.rooms.find(function(r) { return r.id === roomId; });
     if (!room) { resetLabel(); return; }
+    
     parsed.forEach(function(q) { q.id = genId(); room.questions.push(q); });
-    saveDB(db); alert('✅ BERHASIL: ' + parsed.length + ' soal ditambahkan!'); renderRooms(); reopenDetail(roomId); resetLabel();
+    saveDB(db); 
+    alert('✅ BERHASIL: ' + parsed.length + ' soal ditambahkan!'); 
+    renderRooms(); 
+    reopenDetail(roomId); 
+    resetLabel();
   }
 
+  // 2. PROSES FILE
   if (file.name.toLowerCase().endsWith('.pdf')) {
-    if (typeof pdfjsLib === 'undefined') { alert('❌ PDF.js gagal dimuat.'); resetLabel(); return; }
+    if (typeof pdfjsLib === 'undefined') { 
+      alert('❌ Gagal memuat mesin PDF. Pastikan internet stabil dan refresh halaman.'); 
+      resetLabel(); 
+      return; 
+    }
+    
     var reader = new FileReader();
     reader.onload = function(e) {
       pdfjsLib.getDocument({ data: e.target.result }).promise.then(function(pdf) {
-        var out = ''; var promises = [];
-        for (var i = 1; i <= pdf.numPages; i++) {
+        var out = ''; 
+        var promises = [];
+        
+        // Batasi maksimal 20 halaman agar tidak berat di HP
+        var maxPages = Math.min(pdf.numPages, 20);
+
+        for (var i = 1; i <= maxPages; i++) {
           promises.push(pdf.getPage(i).then(function(page) {
             return page.getTextContent().then(function(content) {
               var lastY = null, line = '';
@@ -694,23 +728,26 @@ function uploadQuestions(event, roomId) {
             });
           }));
         }
-        Promise.all(promises).then(function() { processText(out); });
-      }).catch(function(err) { alert('❌ Gagal baca PDF: ' + err.message); resetLabel(); });
+        Promise.all(promises).then(function() { 
+          processText(out); 
+        });
+      }).catch(function(err) { 
+        alert('❌ Gagal membaca PDF. File mungkin rusak atau berupa gambar/scan.'); 
+        resetLabel(); 
+      });
+    };
+    reader.onerror = function() {
+      alert('❌ Gagal membaca file dari HP.');
+      resetLabel();
     };
     reader.readAsArrayBuffer(file);
-  } else { file.text().then(processText).catch(function(err) { alert('❌ Gagal baca file.'); resetLabel(); }); }
-}
-
-function parseCSVLine(line) {
-  var res = [], cur = '', q = false;
-  for (var i = 0; i < line.length; i++) {
-    var ch = line[i];
-    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; } 
-    else if (ch === ',' && !q) { res.push(cur); cur = ''; } else cur += ch;
+  } else { 
+    file.text().then(processText).catch(function(err) { 
+      alert('❌ Gagal membaca file teks.'); 
+      resetLabel(); 
+    }); 
   }
-  res.push(cur); return res;
 }
-
 function parseQuestions(text) {
   var questions = []; var cleanText = text.replace(/\r/g, '\n').replace(/\u00A0/g, ' ');
   var lines = cleanText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
